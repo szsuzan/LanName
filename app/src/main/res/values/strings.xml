@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LanName</string>
+    <!-- Leave empty to fall back to Build.MODEL (spaces become hyphens, lowercased). -->
+    <string name="default_hostname">sonamsec.local</string>
+    <string name="toolbar_title">LanName</string>
+    <string name="hostname_display">%1$s.local</string>
+    <string name="address_service">%1$s · %2$s</string>
+    <string name="address_starting">Registering on the local network</string>
+    <string name="address_waiting">No IPv4 or IPv6 address on the active network</string>
+    <string name="address_error">Could not register on the local network</string>
+    <string name="address_stopped">Not published on the local network</string>
+
+    <string name="status_live_title">Advertising</string>
+    <string name="status_live_subtitle">Visible to devices on this network</string>
+    <string name="status_conflict_subtitle">Renamed automatically to avoid a local conflict</string>
+    <string name="status_starting_title">Starting…</string>
+    <string name="status_starting_subtitle">Registering on the local network</string>
+    <string name="status_waiting_title">Waiting for network</string>
+    <string name="status_waiting_subtitle">Connect to Wi-Fi or Ethernet</string>
+    <string name="status_error_title">Registration failed</string>
+    <string name="status_error_subtitle">Check the connection and try again</string>
+    <string name="status_stopped_title">Not advertising</string>
+    <string name="status_stopped_subtitle">Turn on the switch to publish this name</string>
+
+    <string name="toggle_title">Advertise this device</string>
+    <string name="toggle_subtitle">Runs in a foreground service, even with the screen off</string>
+    <string name="allow_notifications">Allow notifications</string>
+    <string name="notifications_denied">Notifications stay off. Advertising still works; you can allow notifications in system settings.</string>
+
+    <string name="how_it_works">How it works</string>
+    <string name="record_host_title">Host record</string>
+    <string name="record_host_value">%1$s = %2$s</string>
+    <string name="record_host_pending">%1$s = waiting for an address</string>
+    <string name="record_host_not_published">%1$s = not published</string>
+    <string name="record_service_title">Services</string>
+    <string name="service_none">Host record only</string>
+    <string name="service_not_published">Available while advertising</string>
+    <string name="record_verify_title">Verify from another device</string>
+    <string name="record_verify_value">ping %1$s</string>
+
+    <string name="copy">Copy</string>
+    <string name="share">Share</string>
+    <string name="copied">Copied %1$s</string>
+    <string name="share_text">Connect to my device at %1$s</string>
+    <string name="share_chooser">Share hostname</string>
+    <string name="close">Close</string>
+    <string name="qr_description">QR code for %1$s</string>
+
+    <string name="action_settings">Settings</string>
+    <string name="action_qr">Show QR code</string>
+    <string name="action_diagnostics">Diagnostics</string>
+    <string name="settings_title">Hostname settings</string>
+    <string name="navigate_up">Back</string>
+    <string name="settings_heading">Choose your local name</string>
+    <string name="settings_intro">Devices on the same network can reach this phone at %1$s.</string>
+    <string name="hostname_label">Hostname</string>
+    <string name="hostname_help">Lowercase letters, digits and hyphens only. ".local" is added automatically.</string>
+    <string name="recent_names">Recent names</string>
+    <string name="preview_label">Will advertise as</string>
+    <string name="settings_services_title">Services &amp; options</string>
+    <string name="http_service">HTTP service</string>
+    <string name="http_service_desc">Advertise _http._tcp with your TXT records</string>
+    <string name="http_port_hint">HTTP port</string>
+    <string name="ssh_service">SSH</string>
+    <string name="ssh_service_desc">Advertise _ssh._tcp</string>
+    <string name="sftp_service">SFTP</string>
+    <string name="sftp_service_desc">Advertise _sftp-ssh._tcp on the SSH port</string>
+    <string name="ssh_port_hint">SSH/SFTP port</string>
+    <string name="txt_hint">HTTP TXT records</string>
+    <string name="txt_help">key=value pairs separated by commas, e.g. path=/,version=1. Never put passwords or tokens here.</string>
+    <string name="lan_only_title">Wi-Fi and Ethernet only</string>
+    <string name="lan_only_desc">Pause advertising on mobile data and VPN networks</string>
+    <string name="ipv6_title">IPv6 (AAAA, experimental)</string>
+    <string name="ipv6_desc">Also advertise on IPv6 when available</string>
+    <string name="boot_title">Start on boot</string>
+    <string name="boot_desc">Resume advertising after the phone restarts</string>
+    <string name="start_failed">Could not start advertising. Check notification permission and system restrictions.</string>
+    <string name="security_notice">Local names can be seen or spoofed by other devices on this network. Verify SSH host keys and use HTTPS or a VPN for sensitive access.</string>
+    <string name="port_value">%1$d</string>
+    <string name="port_error">Enter a port from 1 to 65535</string>
+    <string name="save_hostname">Save hostname</string>
+    <string name="reset_default">Reset to default</string>
+    <string name="logo_description">LanName logo</string>
+
+    <string name="diagnostics_title">Diagnostics</string>
+    <string name="diagnostics_summary">Current advertisement</string>
+    <string name="diagnostics_events">Recent events</string>
+    <string name="diagnostics_no_events">No events yet.</string>
+    <string name="diagnostics_copied">Diagnostics copied</string>
+    <string name="action_copy_diagnostics">Copy diagnostics</string>
+
+    <string name="notification_channel_name">LanName status</string>
+    <string name="notification_channel_description">Shows the advertised hostname while mDNS is running</string>
+    <string name="notification_title">%1$s is live</string>
+    <string name="notification_starting">%1$s is starting</string>
+    <string name="notification_text">%1$s · %2$s</string>
+    <string name="notification_waiting">Waiting for a network connection</string>
+    <string name="notification_error">Registration failed</string>
+    <string name="stop">Stop</string>
+    <string name="fgs_subtype">Advertises the user\'s chosen local hostname and optional HTTP/SSH services on the local network using multicast DNS while the app is in the background or the screen is off.</string>
+</resources>
