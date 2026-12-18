@@ -58,7 +58,7 @@ android {
 }
 
 dependencies {
-    implementation("org.jmdns:jmdns:3.5.9")
+    implementation("org.jmdns:jmdns:3.6.5")
     implementation("com.google.zxing:core:3.5.3")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.core:core-ktx:1.13.1")
