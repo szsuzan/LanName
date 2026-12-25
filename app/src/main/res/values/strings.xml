@@ -73,6 +73,8 @@
     <string name="lan_only_desc">Pause advertising on mobile data and VPN networks</string>
     <string name="ipv6_title">IPv6 (AAAA, experimental)</string>
     <string name="ipv6_desc">Also advertise on IPv6 when available</string>
+    <string name="wake_title">Keep alive in sleep</string>
+    <string name="wake_desc">Hold a partial wake lock so mDNS renews and replies while the screen is off. Uses more battery.</string>
     <string name="boot_title">Start on boot</string>
     <string name="boot_desc">Resume advertising after the phone restarts</string>
     <string name="start_failed">Could not start advertising. Check notification permission and system restrictions.</string>

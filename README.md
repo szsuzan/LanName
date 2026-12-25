@@ -31,6 +31,10 @@ used for the adaptive launcher icon, in-app header, and notification icon.
   `_sftp-ssh._tcp` on a shared configurable port (default 22; both off by default).
 - Wi-Fi and Ethernet only (default on): pauses on mobile data and VPN networks.
 - Start-on-boot toggle (on by default when advertising is enabled).
+- Keep alive in sleep (default on): holds a partial wake lock while advertising;
+  if the device drops that wake lock after screen-off, a 5-minute alarm
+  heartbeat re-announces all records so LAN caches stay fresh under a
+  30-minute mDNS TTL.
 
 **UI & sharing**
 - Material 3 light/dark UI, edge-to-edge insets for Android 15+, custom logo.
@@ -129,10 +133,10 @@ accounts) are in [`docs/play-store-listing.md`](docs/play-store-listing.md).
    and tap it.
 3. Tap the sliders icon for Settings: hostname, HTTP (on/off + port + TXT),
    SSH (on/off), SFTP (on/off), shared SSH/SFTP port, Wi-Fi/Ethernet-only,
-   IPv6 (experimental), start on boot. Every service/option has its own switch;
-   Save re-registers immediately. All feature switches default: advertising on,
-   HTTP on (port 80, `path=/`), SSH off, SFTP off, Wi-Fi/Ethernet-only on,
-   IPv6 off, start on boot on.
+   IPv6 (experimental), keep alive in sleep, start on boot. Every
+   service/option has its own switch; Save re-registers immediately. All feature
+   switches default: advertising on, HTTP on (port 80, `path=/`), SSH off,
+   SFTP off, Wi-Fi/Ethernet-only on, IPv6 off, keep alive on, start on boot on.
 4. Use the overflow menu for **Show QR code** and **Diagnostics**.
 
 ## Verify from another device on the same LAN
@@ -165,6 +169,9 @@ Expected A record: the phone's LAN IPv4 address. Watch events with
   service advertisement; `specialUse` is declared with a Play justification.
 - `POST_NOTIFICATIONS` — optional on Android 13+; advertising works without it.
 - `RECEIVE_BOOT_COMPLETED` — optional start-on-boot toggle.
+- `WAKE_LOCK` — partial wake lock for “Keep alive in sleep” and short heartbeat locks.
+- `SCHEDULE_EXACT_ALARM` — optional 5-minute heartbeat; if Alarms & reminders
+  access is not granted, the app falls back to `setAndAllowWhileIdle`.
 - No root, no system permissions; `allowBackup=false`, backup rules exclude app
   data, cleartext traffic is disabled, PendingIntents are immutable.
 
@@ -177,6 +184,23 @@ Expected A record: the phone's LAN IPv4 address. Watch events with
 - "Wi-Fi and Ethernet only" is on by default, pausing on mobile data/VPN.
 - Android 17 (API 37) will require `ACCESS_LOCAL_NETWORK` for raw mDNS when
   targeting API 37; see Play notes.
+
+## Background reliability
+
+JmDNS reads `net.dns.ttl` once at startup; LanName sets it to 1800 seconds
+(30 minutes). While advertising, the service holds a `MulticastLock` and, when
+“Keep alive in sleep” is on, a `PARTIAL_WAKE_LOCK`. Some OEMs (verified on the
+TECNO KG7n/Android 11 test phone) silently release app wake locks about
+10–15 seconds after the screen turns off. To handle that, `HeartbeatReceiver`
+wakes via `AlarmManager` every 5 minutes (Android may throttle allow-while-idle
+alarms to about once per 9 minutes in idle/Doze) and sends a fresh mDNS
+announcement containing the A, PTR, SRV, and TXT records. Other devices
+therefore keep resolving from cache even while the phone CPU is asleep.
+
+If your device’s battery saver still blocks alarms or networking, set LanName
+to **Unrestricted** battery usage in system settings and keep Battery Saver
+off. A client that has never cached `sonamsec.local` may wait until the next
+heartbeat before its query is answered.
 
 ## Tested (TECNO KG7n, Android 11, Wi-Fi LAN)
 
@@ -195,6 +219,13 @@ Expected A record: the phone's LAN IPv4 address. Watch events with
   CopyHostnameActivity/DiagnosticsActivity/MdnsService are denied; IPv6 is off
   by default (only IPv4 binds); LAN-only default is on; security notice and TXT
   warning visible in the UI.
+- Background reliability verified: after screen-off the OEM released
+  `LanName:mDNS` at ~10–15s. A manually triggered heartbeat on the debug build
+  sent repeated A+PTR+SRV+TXT announcements while asleep. The signed release
+  fired its 5-minute alarm heartbeat with `LanName:heartbeat` and re-announced
+  all records while screen-off; `ping sonamsec.local` resolved after 5+ minutes.
+  Android/OEM alarm throttling can widen later heartbeat windows, so the TTL is
+  30 minutes.
 - Signed, R8-minified release APK verified with `apksigner` and tested on the
   phone (JmDNS, ZXing QR, service restart all work).
 - `testDebugUnitTest`, `lintDebug`, `assembleDebug`, `bundleRelease` pass;
@@ -214,6 +245,11 @@ Expected A record: the phone's LAN IPv4 address. Watch events with
   not been proven end-to-end.
 - **Android 13+ runtime notification prompt and start-on-boot** are implemented
   but could not be device-tested on the Android 11 phone.
+- **Sleeping CPU / alarm throttling:** between heartbeats a deeply sleeping
+  phone may not answer new queries immediately; it relies on caches kept fresh
+  by the heartbeat (30-minute TTL). Aggressive battery savers or Doze can delay
+  alarms up to ~9 minutes or block them; set LanName to Unrestricted battery
+  usage if that happens.
 - Some OEM Wi-Fi stacks, guest networks, or AP client isolation block multicast.
 - LanName does not run an SSH, SFTP, or HTTP server; those records only help
   discovery of servers you already run.

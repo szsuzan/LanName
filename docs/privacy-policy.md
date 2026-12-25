@@ -19,6 +19,14 @@ telemetry. The app does not send information to the developer or to any server.
   Diagnostics screen.
 - **Recent events** are kept in memory only while the app process is running.
 
+## Background heartbeat
+
+While advertising, LanName keeps a Wi-Fi multicast lock, optionally a partial
+CPU wake lock (“Keep alive in sleep”), and schedules a periodic alarm to refresh
+its local mDNS announcements. This uses only the hostname, LAN IP, and service
+records you configured; no information leaves your local network or is sent to
+the developer.
+
 ## Local network broadcast
 
 While advertising is enabled, LanName sends multicast DNS messages on your
@@ -41,12 +49,16 @@ is on by default and pauses advertising on mobile data and VPN networks.
 - **Notifications:** optional; shows the ongoing status notification on
   Android 13 and newer.
 - **Start on boot:** optional; resumes advertising after a restart if enabled.
+- **Wake lock / exact alarms:** used only to keep local mDNS announcements
+  refreshed while the screen is off; exact-alarm access is optional and
+  requested through Android’s Alarms & reminders settings when available.
 - LanName does **not** request location permission and does not read Wi-Fi SSID
   or BSSID names.
 
 You can stop advertising at any time with the in-app switch, the notification
 action, or the Quick Settings tile. Each service and option can be disabled
-individually in Settings. Clearing the app's storage removes all saved settings.
+individually in Settings, including “Keep alive in sleep”. Clearing the app's
+storage removes all saved settings.
 
 ## Contact
 

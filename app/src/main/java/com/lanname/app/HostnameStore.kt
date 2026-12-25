@@ -14,6 +14,7 @@ data class AdvertiseConfig(
     val txt: Map<String, String>,
     val lanOnly: Boolean,
     val ipv6Enabled: Boolean,
+    val keepAwake: Boolean,
 )
 
 /** Reads, normalizes and stores the mDNS label and advertising options. */
@@ -32,6 +33,7 @@ object HostnameStore {
     private const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
     private const val KEY_LAN_ONLY = "lan_only"
     private const val KEY_IPV6_ENABLED = "ipv6_enabled"
+    private const val KEY_KEEP_AWAKE = "keep_awake"
     private const val MAX_HISTORY = 5
     private const val DEFAULT_TXT = "path=/"
     private val invalid = Regex("[^a-z0-9-]+")
@@ -127,6 +129,12 @@ object HostnameStore {
         prefs(context).edit().putBoolean(KEY_IPV6_ENABLED, enabled).apply()
     }
 
+    fun isKeepAwake(context: Context): Boolean = prefs(context).getBoolean(KEY_KEEP_AWAKE, true)
+
+    fun setKeepAwake(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_KEEP_AWAKE, enabled).apply()
+    }
+
     fun config(context: Context): AdvertiseConfig = AdvertiseConfig(
         hostname = get(context),
         httpEnabled = isHttpEnabled(context),
@@ -137,6 +145,7 @@ object HostnameStore {
         txt = parseTxt(txt(context)),
         lanOnly = isLanOnly(context),
         ipv6Enabled = isIpv6Enabled(context),
+        keepAwake = isKeepAwake(context),
     )
 
     fun normalize(raw: String): String {

@@ -27,7 +27,9 @@ application ID `com.lanname.app`).
   disabled; PendingIntents are immutable.
 - Hostname and TXT inputs are normalized, limited, and sanitized; TXT helper
   warns against secrets; all service/option toggles (HTTP, SSH, SFTP, IPv6,
-  Wi-Fi/Ethernet only, start on boot) can reduce exposure.
+  Wi-Fi/Ethernet only, keep alive in sleep, start on boot) can reduce exposure.
+- Background heartbeat uses a 5-minute alarm, a short 12-second wake lock, and
+  a 30-minute mDNS TTL; the continuous partial wake lock is switchable.
 - Gradle dependency checksum verification, OSV direct-dependency scanning,
   Dependabot, read-only CI permissions, SHA-pinned actions, and R8 release
   minification.

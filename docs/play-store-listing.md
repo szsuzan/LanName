@@ -16,7 +16,8 @@
   Features:
   - Choose any valid local hostname with live preview and recent-name history
   - Works in the background with an ongoing foreground-service notification
-  - Every service/option has an on/off switch: HTTP, SSH, SFTP, IPv6 (experimental), Wi-Fi/Ethernet only, start on boot
+  - Every service/option has an on/off switch: HTTP, SSH, SFTP, IPv6 (experimental), Wi-Fi/Ethernet only, keep alive in sleep, start on boot
+  - Background heartbeat keeps `.local` announcements fresh after screen-off
   - Quick Settings tile, copy/share, and QR code for the hostname
   - Automatic recovery when the network changes and optional start on boot
   - IPv4 advertisement plus optional experimental IPv6
@@ -29,8 +30,8 @@
 
 - `docs/store/play-icon-512.png` — 512 × 512 app icon
 - `docs/store/feature-graphic-1024x500.png` — feature graphic
-- `docs/store/screenshots/` — final phone screenshots (main, settings/services,
-  diagnostics, QR)
+- `docs/store/screenshots/` — final phone screenshots (main, settings services,
+  settings options, diagnostics, QR)
 - `docs/privacy-policy.md` — privacy policy text to host at a public URL
 
 ## Security and quality checks
@@ -42,7 +43,8 @@
 - Backups disabled, backup rules exclude app data, cleartext traffic disabled,
   immutable PendingIntents, no WebView/ads/analytics/cloud calls.
 - Hostname/TXT input is sanitized and length-limited; TXT helper warns against
-  secrets.
+  secrets. Background refresh uses a bounded 5-minute alarm heartbeat and a
+  12-second wake lock (30-minute TTL); “Keep alive in sleep” is switchable.
 - `lintDebug` has 0 errors; unit tests cover hostname and TXT sanitization.
 - Gradle dependency checksum verification, OSV direct-dependency scan, Dependabot,
   SHA-pinned GitHub Actions, read-only CI permissions, and `SECURITY.md`.
@@ -63,6 +65,10 @@
    - **Content rating:** Utility; complete the questionnaire (no objectionable content).
    - **Target audience:** 13+ / general utility (not designed for children).
    - **App access:** All functionality is available without login.
+   - **Exact alarms (Android 12+):** used only for the optional periodic mDNS
+     refresh heartbeat. If Alarms & reminders access is not granted, LanName
+     falls back to an inexact allow-while-idle alarm; declare this use in Play
+     Console if the exact-alarm permission form is shown.
    - **Foreground service declaration (Android 14+):**
      - Type: `specialUse`
      - Use case: persistent local-network mDNS hostname/service advertisement that must keep running while the app is backgrounded or the screen is off.

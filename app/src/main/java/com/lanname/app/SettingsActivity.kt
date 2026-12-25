@@ -39,6 +39,7 @@ class SettingsActivity : AppCompatActivity() {
         val txtInput = findViewById<TextInputEditText>(R.id.txt_input)
         val lanSwitch = findViewById<MaterialSwitch>(R.id.lan_switch)
         val ipv6Switch = findViewById<MaterialSwitch>(R.id.ipv6_switch)
+        val wakeSwitch = findViewById<MaterialSwitch>(R.id.wake_switch)
         val bootSwitch = findViewById<MaterialSwitch>(R.id.boot_switch)
 
         fun updatePreview() {
@@ -62,6 +63,7 @@ class SettingsActivity : AppCompatActivity() {
         txtInput.setText(HostnameStore.txt(this))
         lanSwitch.isChecked = HostnameStore.isLanOnly(this)
         ipv6Switch.isChecked = HostnameStore.isIpv6Enabled(this)
+        wakeSwitch.isChecked = HostnameStore.isKeepAwake(this)
         bootSwitch.isChecked = HostnameStore.isBootEnabled(this)
 
         httpPortLayout.isEnabled = httpSwitch.isChecked
@@ -97,7 +99,7 @@ class SettingsActivity : AppCompatActivity() {
                 save(
                     input, httpSwitch, httpPortLayout, httpPortInput,
                     sshSwitch, sftpSwitch, sshPortLayout, sshPortInput, txtInput,
-                    lanSwitch, ipv6Switch, bootSwitch
+                    lanSwitch, ipv6Switch, wakeSwitch, bootSwitch
                 )
                 true
             } else {
@@ -108,7 +110,7 @@ class SettingsActivity : AppCompatActivity() {
             save(
                 input, httpSwitch, httpPortLayout, httpPortInput,
                 sshSwitch, sftpSwitch, sshPortLayout, sshPortInput, txtInput,
-                lanSwitch, ipv6Switch, bootSwitch
+                lanSwitch, ipv6Switch, wakeSwitch, bootSwitch
             )
         }
         findViewById<MaterialButton>(R.id.reset).setOnClickListener {
@@ -129,6 +131,7 @@ class SettingsActivity : AppCompatActivity() {
         txtInput: EditText,
         lanSwitch: MaterialSwitch,
         ipv6Switch: MaterialSwitch,
+        wakeSwitch: MaterialSwitch,
         bootSwitch: MaterialSwitch,
     ): Boolean {
         httpPortLayout.error = null
@@ -157,6 +160,7 @@ class SettingsActivity : AppCompatActivity() {
         )
         HostnameStore.setLanOnly(this, lanSwitch.isChecked)
         HostnameStore.setIpv6Enabled(this, ipv6Switch.isChecked)
+        HostnameStore.setKeepAwake(this, wakeSwitch.isChecked)
         HostnameStore.setBootEnabled(this, bootSwitch.isChecked)
         HostnameStore.setEnabled(this, true)
         MdnsRuntime.log("Settings saved: ${getString(R.string.hostname_display, hostname)}")

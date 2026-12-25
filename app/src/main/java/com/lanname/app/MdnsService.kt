@@ -1,5 +1,6 @@
 package com.lanname.app
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -16,6 +17,7 @@ import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.ServiceCompat
 import java.net.Inet4Address
 import java.net.Inet6Address
@@ -26,6 +28,11 @@ import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import javax.jmdns.JmDNS
 import javax.jmdns.ServiceInfo
+import javax.jmdns.impl.DNSOutgoing
+import javax.jmdns.impl.JmDNSImpl
+import javax.jmdns.impl.ServiceInfoImpl
+import javax.jmdns.impl.constants.DNSConstants
+import javax.jmdns.impl.constants.DNSRecordClass
 
 class MdnsService : Service() {
     private data class NetworkAddresses(
@@ -59,21 +66,30 @@ class MdnsService : Service() {
     @Volatile
     private var resetOnNextSync = false
     private var multicastLock: WifiManager.MulticastLock? = null
+    private var wakeLock: PowerManager.WakeLock? = null
     private var callbackRegistered = false
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) = refresh(resetOnNextSync)
+        override fun onAvailable(network: Network) {
+            MdnsRuntime.log("Network available: $network")
+            refresh(resetOnNextSync)
+        }
 
         override fun onLost(network: Network) {
+            MdnsRuntime.log("Network lost: $network")
             resetOnNextSync = true
             refresh(true)
         }
 
-        override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) = refresh(false)
+        override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
+            MdnsRuntime.log("Network link properties changed: $network")
+            refresh(false)
+        }
     }
 
     override fun onCreate() {
         super.onCreate()
+        serviceInstance = this
         val channel = NotificationChannel(
             CHANNEL_ID,
             getString(R.string.notification_channel_name),
@@ -128,15 +144,17 @@ class MdnsService : Service() {
             val net = defaultNetworkAddresses()
             val current = published
             val allowed = !config.lanOnly || net.isLan
-            val hasAddress = net.ipv4 != null || net.ipv6 != null
+            val advertisedIpv6 = if (config.ipv6Enabled) net.ipv6 else null
+            val hasAddress = net.ipv4 != null || advertisedIpv6 != null
 
             if (!allowed || !hasAddress) {
                 resetOnNextSync = false
+                HeartbeatReceiver.cancel(this)
                 unpublishLocked()
                 val reason = if (!allowed) {
                     "Paused: active network is not Wi-Fi or Ethernet (LAN-only is on)"
                 } else {
-                    "Waiting for an IPv4 or IPv6 address on the default network"
+                    "Waiting for an address on the default network (IPv4, or IPv6 when enabled)"
                 }
                 MdnsRuntime.update(
                     MdnsRuntime.Status(
@@ -156,7 +174,7 @@ class MdnsService : Service() {
 
             if (!force && current != null && current.config == config &&
                 current.interfaceName == net.interfaceName &&
-                current.ipv4 == net.ipv4 && current.ipv6 == net.ipv6
+                current.ipv4 == net.ipv4 && current.ipv6 == advertisedIpv6
             ) {
                 resetOnNextSync = false
                 return
@@ -165,6 +183,7 @@ class MdnsService : Service() {
 
             unpublishLocked()
             acquireMulticastLock()
+            acquireWakeLock(config.keepAwake)
 
             val instances = mutableListOf<JmDNS>()
             var summaries = emptyList<MdnsRuntime.ServiceSummary>()
@@ -173,7 +192,7 @@ class MdnsService : Service() {
 
             val candidates = buildList {
                 net.ipv4?.let { add("IPv4" to it) }
-                if (config.ipv6Enabled) net.ipv6?.let { add("IPv6" to it) }
+                advertisedIpv6?.let { add("IPv6" to it) }
             }
             for ((family, address) in candidates) {
                 try {
@@ -207,7 +226,9 @@ class MdnsService : Service() {
             }
 
             if (instances.isEmpty()) {
+                HeartbeatReceiver.cancel(this)
                 releaseMulticastLock()
+                releaseWakeLock()
                 val error = errors.joinToString("; ").ifEmpty { "No mDNS instance could be created" }
                 MdnsRuntime.update(
                     MdnsRuntime.Status(
@@ -227,6 +248,7 @@ class MdnsService : Service() {
             if (requested != config) {
                 closeInstances(instances)
                 releaseMulticastLock()
+                releaseWakeLock()
                 return
             }
 
@@ -236,7 +258,7 @@ class MdnsService : Service() {
                 instances = instances,
                 interfaceName = net.interfaceName,
                 ipv4 = net.ipv4,
-                ipv6 = net.ipv6,
+                ipv6 = advertisedIpv6,
                 services = summaries,
                 message = errors.joinToString("; ").ifEmpty { null },
             )
@@ -247,6 +269,7 @@ class MdnsService : Service() {
                 )
             }
             publishLiveLocked(entry)
+            HeartbeatReceiver.schedule(this)
             scheduleConflictCheck(instances, config)
         }
     }
@@ -314,11 +337,40 @@ class MdnsService : Service() {
         return list
     }
 
+    private fun reannounceLocked() {
+        val entry = published ?: return
+        for (instance in entry.instances) {
+            try {
+                sendAnnouncement(instance)
+            } catch (e: Exception) {
+                MdnsRuntime.log("Heartbeat re-announce failed: ${e.message ?: e.javaClass.simpleName}")
+            }
+        }
+    }
+
+    /** Sends an unsolicited authoritative response with the current host and service records. */
+    private fun sendAnnouncement(instance: JmDNS) {
+        val impl = instance as? JmDNSImpl ?: return
+        val out = DNSOutgoing(DNSConstants.FLAGS_QR_RESPONSE or DNSConstants.FLAGS_AA)
+        val ttl = DNSConstants.DNS_TTL
+        for (record in impl.localHost.answers(DNSRecordClass.CLASS_ANY, DNSRecordClass.UNIQUE, ttl)) {
+            out.addAnswer(record, 0L)
+        }
+        for (service in impl.services.values) {
+            val info = service as? ServiceInfoImpl ?: continue
+            for (record in info.answers(DNSRecordClass.CLASS_ANY, DNSRecordClass.UNIQUE, ttl, impl.localHost)) {
+                out.addAnswer(record, 0L)
+            }
+        }
+        impl.send(out)
+    }
+
     private fun unpublishLocked() {
         val old = published
         published = null
         old?.instances?.let(::closeInstances)
         releaseMulticastLock()
+        releaseWakeLock()
     }
 
     private fun closeInstances(instances: List<JmDNS>) {
@@ -353,6 +405,7 @@ class MdnsService : Service() {
     private fun stopAdvertising() {
         val hostname = requested?.hostname ?: HostnameStore.get(this)
         requested = null
+        HeartbeatReceiver.cancel(this)
         unregisterNetworkCallback()
         MdnsRuntime.update(MdnsRuntime.Status(MdnsRuntime.Phase.STOPPED, hostname))
         MdnsRuntime.log("Advertising stopped")
@@ -389,6 +442,39 @@ class MdnsService : Service() {
     private fun releaseMulticastLock() {
         val lock = multicastLock ?: return
         multicastLock = null
+        try {
+            if (lock.isHeld) lock.release()
+        } catch (_: Exception) {
+        }
+    }
+
+    @SuppressLint("WakelockTimeout")
+    private fun acquireWakeLock(keepAwake: Boolean) {
+        MdnsRuntime.log("Wake lock acquire request: keepAwake=$keepAwake, held=${wakeLock?.isHeld}")
+        if (!keepAwake) {
+            releaseWakeLock()
+            return
+        }
+        if (wakeLock?.isHeld == true) return
+        try {
+            val power = getSystemService(PowerManager::class.java)
+            wakeLock = power.newWakeLock(
+                PowerManager.PARTIAL_WAKE_LOCK,
+                "LanName:mDNS"
+            ).apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+            MdnsRuntime.log("Partial wake lock acquired")
+        } catch (e: Exception) {
+            MdnsRuntime.log("Wake lock unavailable: ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    private fun releaseWakeLock() {
+        val lock = wakeLock ?: return
+        MdnsRuntime.log("Releasing partial wake lock")
+        wakeLock = null
         try {
             if (lock.isHeld) lock.release()
         } catch (_: Exception) {
@@ -516,6 +602,8 @@ class MdnsService : Service() {
     }
 
     override fun onDestroy() {
+        if (serviceInstance === this) serviceInstance = null
+        HeartbeatReceiver.cancel(this)
         unregisterNetworkCallback()
         val hostname = requested?.hostname ?: HostnameStore.get(this)
         requested = null
@@ -534,6 +622,15 @@ class MdnsService : Service() {
         private const val CHANNEL_ID = "mdns"
         private const val NOTIFICATION_ID = 1
         private const val ACTION_STOP = "com.lanname.app.action.STOP"
+
+        @Volatile
+        private var serviceInstance: MdnsService? = null
+
+        fun heartbeat(context: Context): Boolean {
+            val service = serviceInstance ?: return false
+            service.execute { synchronized(service.lock) { service.reannounceLocked() } }
+            return true
+        }
 
         fun start(context: Context): Boolean {
             return try {
