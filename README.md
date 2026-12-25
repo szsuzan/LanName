@@ -239,10 +239,11 @@ heartbeat before its query is answered.
 - IPv6 is experimental and off by default. Checked on the TECNO test phone:
   the IPv6 JmDNS instance bound, joined `ff02::fb` on wlan0, and logged AAAA
   announcements, but no IPv6 UDP multicast packets left the phone. Setting the
-  scoped group `ff02::fb%wlan0`, `IPV6_MULTICAST_IF`, and `bindSocket` did not
-  change it; a raw IPv6 multicast test from the app also produced no packet on
-  the LAN, while ICMPv6 ping did. This points to a device/ROM network-stack
-  limitation. IPv4 remains the reliable path.
+  scoped group `ff02::fb%wlan0`, `IPV6_MULTICAST_IF`, and `Network.bindSocket`
+  did not change it; a raw IPv6 multicast test from the app also produced no
+  packet on the LAN, while ICMPv6 ping did. Binding the socket to the interface
+  (`SO_BINDTODEVICE`, what system `mdnsd` uses) failed with `EPERM` for this
+  unprivileged app on the Android 11 kernel. IPv4 remains the reliable path.
 - **Default network interface only** (Wi-Fi or Ethernet). Simultaneous
   multi-interface/hotspot advertising is not implemented.
 - **Conflict handling** relies on JmDNS probing; the advertised name is read
