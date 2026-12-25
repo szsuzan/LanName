@@ -9,7 +9,8 @@
 - **Suggested short description (80 chars):** Custom local hostname for your Android device with mDNS
 - **Full description draft:**
 
-  LanName gives your Android phone or tablet a friendly local-network name such as `sonamsec.local`.
+  LanName names itself on first launch from the device model plus a short
+  stable code (for example `pixel-7-1a2b.local`); you can choose any valid local hostname with live preview and recent-name history.
 
   Other devices on the same Wi-Fi or Ethernet network can use `ping <name>.local` or `ssh <name>.local` instead of remembering an IP address. LanName advertises the hostname using multicast DNS. HTTP (with custom port and TXT records), SSH, and SFTP advertisement are optional and can each be switched on or off independently.
 

@@ -9,5 +9,6 @@ class LanNameApp : Application() {
         // cached across Android sleep/Doze gaps; HeartbeatReceiver wakes
         // periodically to re-announce them.
         System.setProperty("net.dns.ttl", "1800")
+        HostnameStore.ensureInitialized(this)
     }
 }

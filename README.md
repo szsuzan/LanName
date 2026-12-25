@@ -26,7 +26,10 @@ used for the adaptive launcher icon, in-app header, and notification icon.
 
 **Services & options (Settings)**
 - Hostname with live preview, validation, recent-name history, and reset to
-  default (`sonamsec.local`; set `default_hostname` empty to use `Build.MODEL`).
+  default. On first launch the app names itself: `<sanitized Build.MODEL>-<4 hex>`
+  where the suffix is derived from Android ID (for example
+  `tecno-kg7n-5f2a.local`), and saves it. You can edit it in Settings at any
+  time.
 - HTTP service toggle, custom HTTP port, and comma-separated `key=value` TXT
   records (default `path=/`).
 - Independent SSH and SFTP switches that advertise `_ssh._tcp` and/or
@@ -130,7 +133,9 @@ accounts) are in [`docs/play-store-listing.md`](docs/play-store-listing.md).
 
 ## Use
 
-1. Open LanName. Advertising starts with the saved/default hostname.
+1. Open LanName. On first launch it generates and saves its own name from the
+   device model plus a short stable code (for example `tecno-kg7n-5f2a.local`),
+   then starts advertising it.
 2. Use the switch to pause/resume, or add the **LanName** Quick Settings tile
    and tap it.
 3. Tap the sliders icon for Settings: hostname, HTTP (on/off + port + TXT),
@@ -182,6 +187,9 @@ Expected A record: the phone's LAN IPv4 address. Watch events with
 - mDNS is unauthenticated: any device on the same network can see, spoof, or
   DoS the advertised records. Treat `.local` as discovery convenience, not as
   authentication; verify SSH host keys and use TLS/VPN for sensitive traffic.
+- Android ID is read locally only to derive the 4-character default name
+  suffix; it is not sent anywhere. The resulting hostname itself is broadcast
+  on the LAN as usual.
 - Do not put passwords, tokens, or serial numbers in TXT records.
 - "Wi-Fi and Ethernet only" is on by default, pausing on mobile data/VPN.
 - Android 17 (API 37) will require `ACCESS_LOCAL_NETWORK` for raw mDNS when
@@ -250,7 +258,10 @@ heartbeat before its query is answered.
   back after probing and shown if JmDNS renames it. A simple `avahi-publish`
   conflict test did not trigger a clean JmDNS probe conflict, so this path has
   not been proven end-to-end.
-- **Android 13+ runtime notification prompt and start-on-boot** are implemented
+- The default hostname is generated on first launch as
+  `<sanitized Build.MODEL>-<4 hex from Android ID>`; Settings reset returns to
+  that generated name.
+- Android 13+ runtime notification prompt and start-on-boot are implemented
   but could not be device-tested on the Android 11 phone.
 - **Sleeping CPU / alarm throttling:** between heartbeats a deeply sleeping
   phone may not answer new queries immediately; it relies on caches kept fresh

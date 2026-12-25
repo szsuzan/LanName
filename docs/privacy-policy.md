@@ -14,6 +14,9 @@ telemetry. The app does not send information to the developer or to any server.
 
 - **Hostname and service settings** (hostname, ports, TXT records, feature
   toggles) are stored only in the app's private storage on your device.
+- **Android ID** is read locally on first launch only to derive a short stable
+  suffix for the automatically generated hostname. It is not transmitted to
+  the developer or any server; the chosen hostname is broadcast on the LAN.
 - **Local network information** (local IP addresses, interface name, and
   service status) is read on the device to run mDNS and is shown in the app's
   Diagnostics screen.

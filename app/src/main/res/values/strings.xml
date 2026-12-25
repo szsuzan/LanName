@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">LanName</string>
-    <!-- Leave empty to fall back to Build.MODEL (spaces become hyphens, lowercased). -->
-    <string name="default_hostname">sonamsec.local</string>
     <string name="toolbar_title">LanName</string>
     <string name="hostname_display">%1$s.local</string>
     <string name="address_service">%1$s · %2$s</string>

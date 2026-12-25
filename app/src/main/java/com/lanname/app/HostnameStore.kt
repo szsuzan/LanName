@@ -3,6 +3,7 @@ package com.lanname.app
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
+import android.provider.Settings
 
 data class AdvertiseConfig(
     val hostname: String,
@@ -39,8 +40,28 @@ object HostnameStore {
     private val invalid = Regex("[^a-z0-9-]+")
     private val txtKeyChars = Regex("[^A-Za-z0-9_-]")
 
-    fun default(context: Context): String =
-        normalize(context.getString(R.string.default_hostname).ifBlank { Build.MODEL })
+    fun default(context: Context): String = generateDefault(
+        model = Build.MODEL,
+        seed = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID).orEmpty()
+    )
+
+    /** Stable, device-specific name such as `tecno-kg7n-5f2a`, editable from Settings. */
+    fun generateDefault(model: String, seed: String): String {
+        val base = normalize(model)
+        val rawSeed = seed.ifBlank { model.ifBlank { "android" } }
+        val suffix = Regex("[a-fA-F0-9]{4,}").find(rawSeed)?.value?.takeLast(4)?.lowercase()
+            ?: ((rawSeed.hashCode() and 0xFFFF).toString(16).padStart(4, '0'))
+        val trimmedBase = base.take(63 - suffix.length - 1).trimEnd('-').ifEmpty { "android" }
+        return normalize("$trimmedBase-$suffix")
+    }
+
+    /** Persists the generated name on first launch so all components see the same value. */
+    fun ensureInitialized(context: Context) {
+        val prefs = prefs(context)
+        if (!prefs.contains(KEY_HOSTNAME)) {
+            prefs.edit().putString(KEY_HOSTNAME, default(context)).apply()
+        }
+    }
 
     fun get(context: Context): String =
         normalize(prefs(context).getString(KEY_HOSTNAME, null) ?: default(context))

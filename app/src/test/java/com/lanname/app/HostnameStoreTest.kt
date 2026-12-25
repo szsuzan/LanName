@@ -24,6 +24,15 @@ class HostnameStoreTest {
     }
 
     @Test
+    fun generatesDeviceSpecificDefault() {
+        assertEquals("tecno-kg7n-5f2a", HostnameStore.generateDefault("TECNO KG7n", "abcdef0123455f2a"))
+        assertEquals("pixel-7-00ff", HostnameStore.generateDefault("Pixel 7", "00ff"))
+        assertEquals("android-0000", HostnameStore.generateDefault("", "0000"))
+        assertTrue(HostnameStore.generateDefault("Very Long Model Name ".repeat(10), "abcd").length <= 63)
+        assertTrue(HostnameStore.generateDefault("Very Long Model Name ".repeat(10), "abcd").matches(validLabel))
+    }
+
+    @Test
     fun sanitizesTxtRecords() {
         assertEquals("path=/, version=1", HostnameStore.sanitizeTxt(" path=/ , version=1, bad, =x, path=override "))
         assertEquals("path=/, version=1", HostnameStore.sanitizeTxt("path=/,,version=1"))
