@@ -20,7 +20,9 @@ used for the adaptive launcher icon, in-app header, and notification icon.
   its addresses change, and shows "Waiting for network" while offline.
 - IPv6 is experimental and off by default (optional toggle in Settings): it
   creates an IPv6 JmDNS instance alongside IPv4 when enabled. IPv4 is the
-  verified path.
+  verified path. On the TECNO Android 11 test phone, IPv6 scoping/interface
+  fixes still produced no packets on the wire, so IPv6 should be treated as
+  unsupported on such devices for now.
 
 **Services & options (Settings)**
 - Hostname with live preview, validation, recent-name history, and reset to
@@ -234,9 +236,13 @@ heartbeat before its query is answered.
 
 ## Known limitations
 
-- IPv6 is experimental and off by default. The IPv6 JmDNS instance binds when
-  enabled, but AAAA resolution over the test Wi-Fi did not resolve; IPv4 remains
-  the reliable path.
+- IPv6 is experimental and off by default. Checked on the TECNO test phone:
+  the IPv6 JmDNS instance bound, joined `ff02::fb` on wlan0, and logged AAAA
+  announcements, but no IPv6 UDP multicast packets left the phone. Setting the
+  scoped group `ff02::fb%wlan0`, `IPV6_MULTICAST_IF`, and `bindSocket` did not
+  change it; a raw IPv6 multicast test from the app also produced no packet on
+  the LAN, while ICMPv6 ping did. This points to a device/ROM network-stack
+  limitation. IPv4 remains the reliable path.
 - **Default network interface only** (Wi-Fi or Ethernet). Simultaneous
   multi-interface/hotspot advertising is not implemented.
 - **Conflict handling** relies on JmDNS probing; the advertised name is read

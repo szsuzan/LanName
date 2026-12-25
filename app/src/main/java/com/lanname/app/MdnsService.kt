@@ -17,7 +17,10 @@ import android.net.NetworkCapabilities
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
+import android.os.ParcelFileDescriptor
 import android.os.PowerManager
+import android.system.Os
+import android.system.OsConstants
 import androidx.core.app.ServiceCompat
 import java.net.Inet4Address
 import java.net.Inet6Address
@@ -198,6 +201,7 @@ class MdnsService : Service() {
                 try {
                     val dns = JmDNS.create(address, config.hostname)
                     try {
+                        scopeIpv6Group(dns, address, net.interfaceName?.let { NetworkInterface.getByName(it) })
                         val infos = buildServices(config)
                         infos.forEach { dns.registerService(it) }
                         if (instances.isEmpty()) {
@@ -315,6 +319,60 @@ class MdnsService : Service() {
             getString(R.string.notification_title, displayName(entry.actualName)),
             getString(R.string.notification_text, address, primaryService)
         )
+    }
+
+    /**
+     * JmDNS builds its IPv6 group as an unscoped ff02::fb, which fails to send
+     * on Android's link-local IPv6 multicast. Re-point the private _group field
+     * at ff02::fb scoped to the interface before JmDNS's first probe fires.
+     */
+    private fun scopeIpv6Group(instance: JmDNS, address: java.net.InetAddress, iface: NetworkInterface?) {
+        if (address !is Inet6Address) return
+        val impl = instance as? JmDNSImpl ?: return
+        val network = iface ?: NetworkInterface.getByInetAddress(address)
+        if (network == null) {
+            MdnsRuntime.log("IPv6 scope setup failed: no interface for ${address.hostAddress}")
+            return
+        }
+        try {
+            val raw = java.net.InetAddress.getByName("ff02::fb").address
+            val scoped = Inet6Address.getByAddress(null, raw, network.index)
+            impl.socket?.apply {
+                try {
+                    // Android otherwise routes IPv6 multicast via dummy0 on some devices.
+                    getSystemService(ConnectivityManager::class.java).activeNetwork?.bindSocket(this)
+                } catch (_: Exception) {
+                }
+                networkInterface = network
+                try {
+                    // Explicitly select the outgoing interface for IPv6 multicast;
+                    // otherwise Android may route it through dummy0.
+                    val pfd = ParcelFileDescriptor.fromDatagramSocket(this)
+                    try {
+                        Os.setsockoptInt(
+                            pfd.fileDescriptor,
+                            OsConstants.IPPROTO_IPV6,
+                            OsConstants.IPV6_MULTICAST_IF,
+                            network.index
+                        )
+                    } finally {
+                        pfd.close()
+                    }
+                } catch (e: Exception) {
+                    MdnsRuntime.log("IPv6 multicast interface option failed: ${e.message ?: e.javaClass.simpleName}")
+                }
+                try {
+                    joinGroup(java.net.InetSocketAddress(scoped, DNSConstants.MDNS_PORT), network)
+                } catch (_: Exception) {
+                }
+            }
+            val field = JmDNSImpl::class.java.getDeclaredField("_group")
+            field.isAccessible = true
+            field.set(impl, scoped)
+            MdnsRuntime.log("IPv6 multicast group scoped to ${network.name} (index ${network.index})")
+        } catch (e: Exception) {
+            MdnsRuntime.log("IPv6 multicast scope setup failed: ${e.message ?: e.javaClass.simpleName}")
+        }
     }
 
     private fun buildServices(config: AdvertiseConfig): List<ServiceInfo> {
